@@ -1,3 +1,5 @@
+//! Integration tests for errors reported by the server API.
+
 #![allow(
     clippy::unreachable,
     clippy::panic,

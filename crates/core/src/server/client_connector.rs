@@ -14,6 +14,7 @@ use tracing::{debug, error, info, warn};
 
 use super::process::ProcessDetectedEvent;
 
+/// Build a presence-clearing message for the given process and connection.
 fn empty_activity(pid: u64, socket_id: &str) -> String {
     format!(
         r#"
@@ -26,45 +27,72 @@ fn empty_activity(pid: u64, socket_id: &str) -> String {
     )
 }
 
+/// Broadcasts activity from local sources to subscribed WebSocket clients.
 #[derive(Clone)]
 pub struct ClientConnector {
+    /// Port that accepts subscriber connections.
     pub port: u16,
+    /// Event hub, taken when the subscriber loop starts.
     server: Arc<Mutex<Option<EventHub>>>,
+    /// Responders for connected subscribers, keyed by connection ID.
     pub clients: Arc<Mutex<HashMap<u64, Responder>>>,
+    /// Initial message sent when a subscriber connects.
     data_on_connect: String,
 
+    /// Process that last supplied the active presence.
     pub last_pid: Option<u64>,
+    /// Connection identifier associated with the active presence.
     pub active_socket: Option<String>,
+    /// Most recent presence payload, replayed to new subscribers.
     pub last_payload: Arc<Mutex<Option<String>>>,
+    /// Filters and enriches activity before broadcast.
     pub middleware: MiddlewarePipeline,
 
+    /// IPC receiver, taken when its forwarding thread starts.
     pub ipc_event_rec: Arc<Mutex<Option<std::sync::mpsc::Receiver<ActivityCmd>>>>,
+    /// Process scanner receiver, taken when its forwarding thread starts.
     pub proc_event_rec: Arc<Mutex<Option<std::sync::mpsc::Receiver<ProcessDetectedEvent>>>>,
+    /// WebSocket receiver, taken when its forwarding thread starts.
     pub ws_event_rec: Arc<Mutex<Option<std::sync::mpsc::Receiver<ActivityCmd>>>>,
 }
 
+/// Serialized presence for a game detected by the process scanner.
 #[skip_serializing_none]
 #[derive(Serialize)]
 struct ProcessActivity {
+    /// Discord application identifier for the game.
     pub application_id: String,
+    /// Game name displayed in presence.
     pub name: String,
+    /// Start time for the displayed activity timer.
     pub timestamps: ProcessTimestamps,
+    /// Numeric Discord activity type.
     pub r#type: u32,
+    /// Extra metadata sent with the activity.
     pub metadata: HashMap<String, String>,
+    /// Discord activity flag bits.
     pub flags: u32,
+    /// Primary presence text, when detection provides it.
     pub details: Option<String>,
+    /// Secondary presence text, when detection provides it.
     pub state: Option<String>,
 }
 
+/// Timestamp fields sent for detected games.
 #[derive(Serialize)]
 struct ProcessTimestamps {
+    /// Detected start time serialized as a string.
     pub start: String,
 }
 
+/// Broadcast payload pairing a detected activity with its source.
 #[derive(Serialize)]
 struct ProcessPayload {
+    /// Presence built from the detected game.
     pub activity: ProcessActivity,
+    /// Identifier of the detected process.
     pub pid: u64,
+    /// Source identifier serialized as `socketId`.
     #[serde(rename = "socketId")]
     pub socket_id: String,
 }
@@ -106,6 +134,7 @@ impl ClientConnector {
         })
     }
 
+    /// Start the subscriber event loop once and report whether it started.
     fn start_server(&self) -> bool {
         let server = match self.server.lock() {
             Ok(mut guard) => {
@@ -180,6 +209,7 @@ impl ClientConnector {
         true
     }
 
+    /// Start the subscriber loop and the activity forwarding threads.
     pub fn start(&mut self) {
         if !self.start_server() {
             return;
@@ -207,6 +237,7 @@ impl ClientConnector {
         self.start_ws_receiver(ws_event_rec);
     }
 
+    /// Forward activity commands received from the local IPC transport.
     fn start_ipc_receiver(&self, ipc_event_rec: std::sync::mpsc::Receiver<ActivityCmd>) {
         let mut ipc_clone = self.clone();
         std::thread::spawn(move || {
@@ -256,6 +287,7 @@ impl ClientConnector {
         });
     }
 
+    /// Turn process detection events into presence broadcasts.
     fn start_process_receiver(
         &self,
         proc_event_rec: std::sync::mpsc::Receiver<ProcessDetectedEvent>,
@@ -346,6 +378,7 @@ impl ClientConnector {
         });
     }
 
+    /// Forward activity commands received from WebSocket clients.
     fn start_ws_receiver(&self, ws_event_rec: std::sync::mpsc::Receiver<ActivityCmd>) {
         let mut ws_clone = self.clone();
 

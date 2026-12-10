@@ -11,6 +11,7 @@ use crate::cmd::Activity;
 pub struct ThreadNameFilter;
 
 impl ThreadNameFilter {
+    /// Recognize generic thread names that should not appear in presence.
     fn is_generic_thread(s: &str) -> bool {
         matches!(
             s.trim(),

@@ -1,3 +1,5 @@
+//! Integration tests for Game State Integration payloads and HTTP handling.
+
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::mpsc;

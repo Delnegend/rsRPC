@@ -15,6 +15,7 @@ fn env_dir(key: &str) -> String {
     env::var(key).unwrap_or_default()
 }
 
+/// Resolve the base socket path before its numeric suffix is appended.
 pub(crate) fn get_socket_path() -> String {
     let directory = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
         .iter()
@@ -25,8 +26,11 @@ pub(crate) fn get_socket_path() -> String {
     format!("{directory}{separator}discord-ipc")
 }
 
+/// Bound listener and the filesystem entry it owns.
 struct BoundListener {
+    /// Listener that accepts local client connections.
     socket: Listener,
+    /// Socket path removed when the listener is dropped.
     path: String,
 }
 
@@ -37,14 +41,21 @@ impl Drop for BoundListener {
     }
 }
 
+/// Unix domain socket listener and per-client Discord IPC state.
 #[derive(Clone)]
 pub struct IpcConnector {
+    /// Shared listener, absent when no socket could be bound.
     socket: Option<Arc<Mutex<BoundListener>>>,
+    /// Whether this client completed the handshake.
     did_handshake: bool,
+    /// Discord application identifier from the handshake.
     pub client_id: String,
+    /// Process associated with the client's activity.
     pub pid: u64,
+    /// Nonce most recently recorded for the connection.
     pub nonce: String,
 
+    /// Channel that forwards activity commands to the broadcaster.
     event_sender: mpsc::Sender<ActivityCmd>,
 }
 

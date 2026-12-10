@@ -22,6 +22,7 @@ pub trait ActivityMiddleware: Send + Sync {
 /// Ordered pipeline of activity middlewares.
 #[derive(Clone)]
 pub struct MiddlewarePipeline {
+    /// Filters in the order in which they are applied.
     middlewares: Vec<Arc<dyn ActivityMiddleware>>,
 }
 

@@ -14,6 +14,7 @@ use crate::{
 };
 use tracing::{debug, error, info, trace, warn};
 
+/// Last activity from a client paired with its reply handle.
 type ActivityResponder = (Option<ActivityCmd>, Responder);
 
 /// Minimal pre-parse probe: only the `cmd` field is deserialized so unknown
@@ -21,20 +22,26 @@ type ActivityResponder = (Option<ActivityCmd>, Responder);
 /// parse.
 #[derive(Deserialize)]
 struct CmdProbe {
+    /// Command name used to select the handler.
     cmd: String,
 }
 
+/// Discord web origins accepted by the WebSocket listener.
 const VALID_ORIGINS: [&str; 3] = [
     "https://discord.com",
     "https://canary.discord.com",
     "https://ptb.discord.com",
 ];
 
+/// Receives activity commands from Discord-compatible WebSocket clients.
 #[derive(Clone)]
 pub struct WebsocketConnector {
+    /// Event hub, taken when the connection loop starts.
     server: Arc<Mutex<Option<EventHub>>>,
+    /// Client activity and reply handles, keyed by connection ID.
     pub clients: Arc<Mutex<HashMap<u64, ActivityResponder>>>,
 
+    /// Channel that forwards commands to the presence broadcaster.
     event_sender: mpsc::Sender<ActivityCmd>,
 }
 
@@ -105,6 +112,7 @@ impl WebsocketConnector {
         }
     }
 
+    /// Start the connection loop with the selected command handlers enabled.
     pub fn start(&mut self, set_activity: bool, secondary_events: bool) {
         let server = match self.server.lock() {
             Ok(mut guard) => {
@@ -222,6 +230,7 @@ impl WebsocketConnector {
     }
 }
 
+/// Remove a closed connection and clear any activity it owned.
 fn handle_client_disconnect(
     client_id: u64,
     event_sender: &mpsc::Sender<ActivityCmd>,
@@ -243,6 +252,7 @@ fn handle_client_disconnect(
     }
 }
 
+/// Register a WebSocket client and send the initial connection response.
 fn handle_connect(
     client_id: u64,
     responder: Responder,
@@ -275,6 +285,7 @@ fn handle_connect(
     }
 }
 
+/// Forward an invite command and echo its code and process ID to the sender.
 fn handle_invite(
     event: &ActivityCmd,
     event_sender: &mpsc::Sender<ActivityCmd>,
@@ -319,6 +330,7 @@ fn handle_invite(
     }
 }
 
+/// Save the connection's latest activity and forward the update.
 fn handle_set_activity(
     event: &ActivityCmd,
     event_sender: &mpsc::Sender<ActivityCmd>,
@@ -345,6 +357,7 @@ fn handle_set_activity(
     }
 }
 
+/// Clear the disconnected client's last activity, if it had one.
 fn handle_disconnect(
     _client_id: u64,
     event_sender: &mpsc::Sender<ActivityCmd>,

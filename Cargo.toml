@@ -15,9 +15,11 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["env-filter", "fmt", "ansi"] }
 
 [workspace.lints.rust]
+missing_docs = "deny"
 unreachable_pub = "warn"
 
 [workspace.lints.clippy]
+missing_docs_in_private_items = "deny"
 # Namtao strict lints: stop runtime panics and unexpected crashes
 unwrap_used = "deny"
 expect_used = "deny"

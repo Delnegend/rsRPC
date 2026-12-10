@@ -1,14 +1,20 @@
+//! Discord-compatible RPC server with IPC, WebSocket, and game detection support.
+
 use detection::DetectableActivity;
 use std::{
     path::Path,
     sync::{Arc, Mutex, MutexGuard, mpsc},
 };
 
+/// RPC commands and rich presence payloads.
 pub mod cmd;
 pub mod custom_games;
+/// Activity definitions and executable matching rules.
 pub mod detection;
 pub mod middleware;
+/// Transport listeners, event forwarding, and process detection.
 mod server;
+/// Query parameters used by Discord WebSocket clients.
 pub mod url_params;
 pub use tracing;
 
@@ -28,16 +34,24 @@ pub use server::{
 #[doc(hidden)]
 pub use url_params::{UrlParams, get_url_params};
 
+/// Selects the listeners and activity sources started by [`RPCServer`].
 #[derive(Clone, Debug)]
 // Independent connector switches are part of the public configuration API.
 #[allow(clippy::struct_excessive_bools)]
 pub struct RPCConfig {
+    /// Watch running processes for detectable games.
     pub enable_process_scanner: bool,
+    /// Listen for local Discord IPC clients.
     pub enable_ipc_connector: bool,
+    /// Listen for Discord WebSocket clients.
     pub enable_websocket_connector: bool,
+    /// Enable secondary events such as game invites.
     pub enable_secondary_events: bool,
+    /// Accept Game State Integration updates.
     pub enable_gsi: bool,
+    /// TCP port for Game State Integration updates.
     pub gsi_port: u16,
+    /// TCP port for the WebSocket listeners.
     pub port: u16,
 }
 
@@ -123,17 +137,26 @@ impl From<serde_json::Error> for RpcError {
     }
 }
 
+/// Shared handles to the activity sources and transports.
 #[derive(Clone)]
 struct Connectors {
+    /// Detects running games.
     process_server: Arc<Mutex<ProcessServer>>,
+    /// Routes presence to subscribed clients.
     client_connector: Arc<Mutex<ClientConnector>>,
+    /// Receives messages over the local IPC transport.
     ipc_connector: Arc<Mutex<IpcConnector>>,
+    /// Receives presence updates over WebSocket.
     ws_connector: Arc<Mutex<WebsocketConnector>>,
 }
 
+/// Configures and runs the Discord-compatible RPC service.
 pub struct RPCServer {
+    /// Activity definitions held until the server starts.
     detectable: Option<Vec<DetectableActivity>>,
+    /// Component handles available after startup.
     connectors: Option<Connectors>,
+    /// Listener and scanner settings.
     config: RPCConfig,
 }
 
@@ -214,6 +237,7 @@ impl RPCServer {
         Ok(())
     }
 
+    /// Borrow the component handles or report that startup is required.
     fn connectors(&mut self) -> Result<&mut Connectors, RpcError> {
         if self.connectors.is_none() {
             tracing::error!("Connectors are not initialized, call start() first");

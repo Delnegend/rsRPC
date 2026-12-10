@@ -14,15 +14,21 @@ use super::super::DetectableActivity;
 use crate::detection::null_activity;
 use tracing::{debug, error};
 
+/// Process information used to match a game definition.
 #[derive(Clone)]
 pub struct Exec {
+    /// Process identifier.
     pub pid: u64,
+    /// Executable path or name reported by the operating system.
     pub path: String,
+    /// Command-line arguments, when available.
     pub arguments: Option<String>,
 }
 
+/// Scanner event containing a detected activity or a clear marker.
 #[derive(Clone)]
 pub struct ProcessDetectedEvent {
+    /// Activity to broadcast.
     pub activity: Arc<DetectableActivity>,
 }
 
@@ -34,8 +40,11 @@ pub struct ProcessDetectedEvent {
 /// an in-flight scan, which would otherwise index with offsets from a
 /// different revision of the list.
 struct DetectState {
+    /// Activities indexed by the matcher.
     detectables: Vec<DetectableActivity>,
+    /// Compiled path matcher, absent when no patterns can be used.
     ac: Option<AhoCorasick>,
+    /// Activity and executable indices for each compiled pattern.
     indexes: Vec<[usize; 2]>,
 }
 
@@ -72,7 +81,9 @@ impl DetectState {
     }
 }
 
+/// Clears the in-progress flag when a scan ends.
 struct ScanGuard {
+    /// Flag shared with other callers that may request a scan.
     flag: Arc<AtomicBool>,
 }
 impl Drop for ScanGuard {
@@ -81,23 +92,31 @@ impl Drop for ScanGuard {
     }
 }
 
+/// Detects running games and emits activity changes.
 #[derive(Clone)]
 pub struct ProcessServer {
+    /// Current list of detected activities.
     detected_list: Arc<Mutex<Vec<Arc<DetectableActivity>>>>,
+    /// Prevents overlapping scans.
     scanning: Arc<AtomicBool>,
 
+    /// Compiled activity definitions used for matching.
     main_state: Arc<DetectState>,
+    /// Channel that delivers detection results to the broadcaster.
     pub event_sender: mpsc::Sender<ProcessDetectedEvent>,
 
+    /// Process snapshot refreshed on platforms without `/proc`.
     #[cfg(not(target_os = "linux"))]
     sysinfo: Arc<Mutex<System>>,
 }
 
 unsafe impl Sync for ProcessServer {}
 
+/// Shared marker broadcast when no running game matches.
 static NULL_ACTIVITY: OnceLock<Arc<DetectableActivity>> = OnceLock::new();
 
 impl ProcessServer {
+    /// Compile supplied and built-in game definitions for scanning.
     pub fn new(
         detectable: Vec<DetectableActivity>,
         event_sender: mpsc::Sender<ProcessDetectedEvent>,
@@ -120,6 +139,7 @@ impl ProcessServer {
         }
     }
 
+    /// Start a background thread that scans periodically.
     pub fn start(&self) {
         let wait_time = Duration::from_secs(10);
         let clone = self.clone();
@@ -363,6 +383,7 @@ impl ProcessServer {
 }
 
 #[allow(clippy::type_complexity)]
+/// Build the executable path matcher and its activity index table.
 fn build_ac_patterns(
     detectables: &[DetectableActivity],
 ) -> Result<(AhoCorasick, Vec<[usize; 2]>), Box<dyn std::error::Error>> {

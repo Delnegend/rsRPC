@@ -1,3 +1,5 @@
+//! Integration tests for matching custom game definitions to processes.
+
 use rsrpc_core::ProcessServer;
 use rsrpc_core::custom_games::{custom_game, custom_game_with_args};
 use std::process::Command;

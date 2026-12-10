@@ -1,3 +1,5 @@
+//! Integration tests for parsing Discord client query parameters.
+
 use rsrpc_core::url_params::get_url_params;
 
 #[test]

@@ -21,6 +21,7 @@ fn main() {
     );
 }
 
+/// Windows implementation of the Wine and Proton bridge.
 #[cfg(windows)]
 mod imp {
     use std::ffi::OsStr;
@@ -39,11 +40,15 @@ mod imp {
         PIPE_TYPE_BYTE, PIPE_WAIT,
     };
 
+    /// Buffer capacity for pipe creation and forwarding reads.
     const BUF_SIZE: usize = 65536;
 
+    /// Linux address layout for a Unix domain socket.
     #[repr(C)]
     struct SockAddrUn {
+        /// Address family, set to `AF_UNIX`.
         sun_family: u16,
+        /// Filesystem path followed by zero padding.
         sun_path: [u8; 108],
     }
 
@@ -103,6 +108,7 @@ mod imp {
     struct LinuxSocket(i32);
 
     impl LinuxSocket {
+        /// Connect to a host Unix socket at the given filesystem path.
         fn open_unix(path: &str) -> Option<Self> {
             let path_bytes = path.as_bytes();
             if path_bytes.len() >= 108 {
@@ -136,10 +142,12 @@ mod imp {
             Some(Self(fd))
         }
 
+        /// Read bytes and return the raw result, including negative error codes.
         fn read(&self, buf: &mut [u8]) -> isize {
             unsafe { syscall(3, self.0 as usize, buf.as_mut_ptr() as usize, buf.len()) } // SYS_read
         }
 
+        /// Keep writing until the buffer is exhausted or the socket stops accepting data.
         fn write_all(&self, mut buf: &[u8]) -> bool {
             while !buf.is_empty() {
                 // SYS_write
@@ -152,6 +160,7 @@ mod imp {
             true
         }
 
+        /// Release the host file descriptor.
         fn close(&self) {
             unsafe {
                 syscall(6, self.0 as usize, 0, 0); // SYS_close
@@ -165,10 +174,12 @@ mod imp {
         }
     }
 
+    /// Convert a pipe name to a null-terminated UTF-16 string.
     fn to_wide(s: &str) -> Vec<u16> {
         OsStr::new(s).encode_wide().chain(Some(0)).collect()
     }
 
+    /// Connect to the first available Discord IPC socket in the host runtime directories.
     fn find_linux_socket() -> Option<LinuxSocket> {
         let runtime_dir = std::env::var("XDG_RUNTIME_DIR").ok();
         let base_dirs = [runtime_dir.as_deref(), Some("/run/user/1000"), Some("/tmp")];
@@ -196,6 +207,7 @@ mod imp {
         None
     }
 
+    /// Accept pipe clients and forward each session to the host IPC socket.
     pub(crate) fn run() {
         tracing_subscriber::fmt().init();
         let pipe_name = to_wide(r"\\.\pipe\discord-ipc-0");

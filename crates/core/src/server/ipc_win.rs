@@ -10,14 +10,21 @@ use tracing::{error, info, warn};
 
 use super::ipc_utils::{IpcFacilitator, handle_stream};
 
+/// Named pipe listener and per-client Discord IPC state.
 #[derive(Clone)]
 pub struct IpcConnector {
+    /// Shared listener, absent when no pipe could be bound.
     socket: Option<Arc<Mutex<Listener>>>,
+    /// Whether this client completed the handshake.
     did_handshake: bool,
+    /// Discord application identifier from the handshake.
     pub client_id: String,
+    /// Process associated with the client's activity.
     pub pid: u64,
+    /// Nonce most recently recorded for the connection.
     pub nonce: String,
 
+    /// Channel that forwards activity commands to the broadcaster.
     event_sender: mpsc::Sender<ActivityCmd>,
 }
 

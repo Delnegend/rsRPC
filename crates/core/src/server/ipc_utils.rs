@@ -23,31 +23,48 @@ pub const MAX_FRAME: u32 = 1024 * 1024;
 static READY_FRAME: LazyLock<Vec<u8>> =
     LazyLock::new(|| encode(PacketType::Frame, utils::CONNECTION_RESPONSE));
 
+/// Connection state and activity routing shared by both IPC transports.
 pub trait IpcFacilitator {
+    /// Report whether the client has completed its handshake.
     fn handshake(&self) -> bool;
+    /// Record whether the client has completed its handshake.
     fn set_handshake(&mut self, handshake: bool);
 
+    /// Return the application identifier sent in the handshake.
     fn client_id(&self) -> &str;
+    /// Store the application identifier sent in the handshake.
     fn set_client_id(&mut self, client_id: String);
 
+    /// Return the process identifier associated with this connection.
     fn pid(&self) -> u64;
+    /// Associate a process identifier with this connection.
     fn set_pid(&mut self, pid: u64);
 
+    /// Return the nonce most recently recorded for this connection.
     fn nonce(&self) -> &str;
+    /// Record a nonce for use in subsequent messages.
     fn set_nonce(&mut self, nonce: String);
 
+    /// Start accepting connections on the platform's local transport.
     fn start(&mut self);
 
+    /// Borrow the channel that forwards decoded activity commands.
     fn event_sender(&mut self) -> &mut mpsc::Sender<ActivityCmd>;
 }
 
+/// Opcodes recognized by the Discord IPC transport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum PacketType {
+    /// Opens a session and identifies the client application.
     Handshake,
+    /// Carries an RPC command, response, or event.
     Frame,
+    /// Closes the session.
     Close,
+    /// Requests a keepalive reply.
     Ping,
+    /// Replies to a keepalive request.
     Pong,
 }
 
@@ -71,12 +88,16 @@ impl PacketType {
     }
 }
 
+/// Client identification sent when opening an IPC session.
 #[derive(serde::Deserialize, serde::Serialize)]
 struct Handshake {
+    /// IPC protocol version requested by the client.
     pub(crate) v: u32,
+    /// Discord application identifier.
     pub(crate) client_id: String,
 }
 
+/// Encode a text payload with its IPC opcode and byte length.
 #[must_use]
 pub fn encode(r_type: PacketType, data: &str) -> Vec<u8> {
     let opcode = match r_type {
@@ -100,6 +121,7 @@ pub fn encode_into(out: &mut Vec<u8>, opcode: u32, body: &[u8]) {
     out.extend_from_slice(body);
 }
 
+/// Queue a command to clear the activity owned by the process.
 #[allow(clippy::result_large_err)]
 fn send_empty(
     event_sender: &mpsc::Sender<ActivityCmd>,
@@ -118,6 +140,7 @@ fn send_empty(
     event_sender.send(activity)
 }
 
+/// Clear a process's activity, logging if the receiver is unavailable.
 fn send_empty_log<T: IpcFacilitator>(ipc: &mut T, pid: u64) {
     if let Err(err) = send_empty(ipc.event_sender(), pid) {
         error!("Error sending empty activity: {}", err);
@@ -140,6 +163,7 @@ fn read_header(reader: &mut BufReader<&mut Stream>) -> Option<(u32, u32)> {
     Some((opcode, len))
 }
 
+/// Clear presence and reset the connection after a close packet.
 fn handle_close<T: IpcFacilitator>(ipc: &mut T) {
     info!("Received close");
     let activity_cmd = ActivityCmd {
@@ -162,6 +186,7 @@ fn handle_close<T: IpcFacilitator>(ipc: &mut T) {
     ipc.set_pid(0);
 }
 
+/// Read and dispatch IPC frames for one connection until it closes.
 pub(super) fn handle_stream<T: IpcFacilitator>(ipc: &mut T, stream: &mut Stream) {
     // Write helper: pushes bytes through the buffered reader's inner stream.
     // (`BufReader` buffers only reads, so writing via `get_mut` never loses

@@ -13,45 +13,70 @@ use crate::cmd::{Activity, ActivityCmd, ActivityCmdArgs, Assets};
 /// Payload received from Valve Game State Integration (GSI).
 #[derive(Deserialize, Debug, Default)]
 pub struct GsiPayload {
+    /// Game that sent the update.
     pub provider: Option<GsiProvider>,
+    /// Current map and match state.
     pub map: Option<GsiMap>,
+    /// Current player state.
     pub player: Option<GsiPlayer>,
+    /// Raw round state supplied by the game.
     pub round: Option<Value>,
 }
 
+/// Identifies the game sending the update.
 #[derive(Deserialize, Debug, Default)]
 pub struct GsiProvider {
+    /// Name reported by the game.
     pub name: Option<String>,
+    /// Steam application identifier.
     pub appid: Option<u64>,
 }
 
+/// Map and match information reported by the game.
 #[derive(Deserialize, Debug, Default)]
 pub struct GsiMap {
+    /// Game mode, such as competitive.
     pub mode: Option<String>,
+    /// Map identifier reported by the game.
     pub name: Option<String>,
+    /// Current match phase.
     pub phase: Option<String>,
+    /// Current round number.
     pub round: Option<u64>,
+    /// Counter-Terrorist team state.
     pub team_ct: Option<GsiTeam>,
+    /// Terrorist team state.
     pub team_t: Option<GsiTeam>,
 }
 
+/// Team information in a game state update.
 #[derive(Deserialize, Debug, Default)]
 pub struct GsiTeam {
+    /// Team score reported by the game.
     pub score: Option<u64>,
 }
 
+/// Player information in a game state update.
 #[derive(Deserialize, Debug, Default)]
 pub struct GsiPlayer {
+    /// Player's display name.
     pub name: Option<String>,
+    /// Player activity, such as playing or using menus.
     pub activity: Option<String>,
+    /// Player's statistics for the current match.
     pub match_stats: Option<GsiMatchStats>,
 }
 
+/// Player totals accumulated during the match.
 #[derive(Deserialize, Debug, Default)]
 pub struct GsiMatchStats {
+    /// Number of kills.
     pub kills: Option<u64>,
+    /// Number of deaths.
     pub deaths: Option<u64>,
+    /// Number of assists.
     pub assists: Option<u64>,
+    /// Individual player score.
     pub score: Option<u64>,
 }
 
@@ -151,12 +176,15 @@ pub fn gsi_payload_to_activity(payload: &GsiPayload) -> Option<ActivityCmd> {
 
 /// Lightweight HTTP server listening for Game State Integration POSTs.
 pub struct GsiServer {
+    /// Local port for incoming game state updates.
     port: u16,
+    /// Shared flag that keeps the listener loop running.
     running: Arc<AtomicBool>,
 }
 
 impl GsiServer {
     #[must_use]
+    /// Configure a game state receiver for the given local port.
     pub fn new(port: u16) -> Self {
         Self {
             port,
@@ -165,6 +193,7 @@ impl GsiServer {
     }
 
     #[must_use]
+    /// Return the configured listener port.
     pub const fn port(&self) -> u16 {
         self.port
     }
@@ -193,11 +222,13 @@ impl GsiServer {
         Ok(())
     }
 
+    /// Signal the listener loop to stop accepting updates.
     pub fn stop(&self) {
         self.running.store(false, Ordering::SeqCst);
     }
 }
 
+/// Process one HTTP game state update and forward the resulting activity.
 fn handle_gsi_stream(mut stream: TcpStream, sender: &Sender<ActivityCmd>) -> std::io::Result<()> {
     let mut reader = BufReader::new(&mut stream);
     let mut request_line = String::new();

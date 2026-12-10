@@ -1,18 +1,24 @@
+//! Command-line entry point for the Discord-compatible RPC server.
+
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use clap::Parser;
 use rsrpc_core::{RPCConfig, RPCServer, RpcError};
 use std::path::PathBuf;
 
+/// Options for choosing the detectable games list and process scanner.
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
 struct Args {
+    /// Load detectable games from this JSON file instead of Discord.
     #[arg(short, long, conflicts_with = "no_process_scan")]
     detectable_file: Option<PathBuf>,
+    /// Disable detection of games from the process list.
     #[arg(short, long)]
     no_process_scan: bool,
 }
 
+/// Construct the server with the activity list selected by the command line.
 fn build_client(args: &Args) -> Result<RPCServer, RpcError> {
     let config = RPCConfig {
         enable_process_scanner: !args.no_process_scan,

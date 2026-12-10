@@ -5,8 +5,11 @@ use std::path::PathBuf;
 use super::custom_game;
 use crate::detection::DetectableActivity;
 
+/// Discord application used for rich presence.
 const DISCORD_APP_ID: &str = "1568491392664346654";
+/// Steam application used to locate the Proton prefix.
 const STEAM_APP_ID: &str = "4739660";
+/// Display name used in the detectable activity list.
 const GAME_NAME: &str = "Drag'n Wash";
 
 /// Returns the detectable activity definition for Drag'n Wash.
@@ -21,6 +24,7 @@ pub(super) fn enrich(activity: &mut DetectableActivity) {
     }
 }
 
+/// Infer the latest game state from the player log, defaulting to the main menu.
 pub(super) fn detect_status() -> &'static str {
     let Some(log_path) = find_player_log() else {
         return "Main Menu";
@@ -49,6 +53,7 @@ pub(super) fn detect_status() -> &'static str {
     status
 }
 
+/// Recognize a bulk asset unload that indicates the player left a scene.
 fn is_scene_unload(line: &str) -> bool {
     if let Some(rest) = line.strip_prefix("Unloading ")
         && let Some((count, _)) = rest.split_once(" unused Assets")
@@ -59,6 +64,7 @@ fn is_scene_unload(line: &str) -> bool {
     false
 }
 
+/// Find the Unity player log in a Windows profile or Steam Proton prefix.
 fn find_player_log() -> Option<PathBuf> {
     // Windows standard path
     if let Ok(profile) = std::env::var("USERPROFILE") {

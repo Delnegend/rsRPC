@@ -11,6 +11,7 @@ use crate::cmd::Activity;
 pub struct ModWatermarkFilter;
 
 impl ModWatermarkFilter {
+    /// Identify a mod loader watermark that should be removed from presence.
     fn is_mod_watermark(s: &str) -> bool {
         let lower = s.trim().to_lowercase();
         lower.starts_with("discordrichpresence")

@@ -40,6 +40,7 @@ pub fn get_url_params(uri: &str) -> UrlParams<'_> {
     params
 }
 
+/// Convert an ASCII hexadecimal digit to its numeric value.
 const fn hex_val(byte: u8) -> Option<u8> {
     match byte {
         b'0'..=b'9' => Some(byte.wrapping_sub(b'0')),

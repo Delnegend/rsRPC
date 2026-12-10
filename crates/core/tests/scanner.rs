@@ -1,3 +1,5 @@
+//! Integration tests for process detection and concurrent scan requests.
+
 use rsrpc_core::ProcessServer;
 use rsrpc_core::detection::DetectableActivity;
 use std::sync::Arc;
