@@ -46,8 +46,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
+          - target: x86_64-unknown-linux-gnu
             package: rsrpc
             name: rsrpc
             extra: ""
@@ -56,43 +55,20 @@ jobs:
           # required: the bridge reaches the host through the i386 `int 0x80`
           # gate, which Wine does not intercept. bridge.sh resolves the exe
           # from its own directory, so the two ship side by side.
-          - os: ubuntu-latest
-            target: i686-pc-windows-gnu
+          - target: i686-pc-windows-gnu
             package: rsrpc-bridge
             name: rsrpc-bridge
             extra: "crates/bridge/scripts/bridge.sh"
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.prepare.outputs.ref }}
-          fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
-        with:
-          targets: ${{ matrix.target }}
-      # *-windows-gnu links through mingw-w64's i686-w64-mingw32-gcc.
-      - name: Install the mingw-w64 linker
-        if: matrix.target == 'i686-pc-windows-gnu'
-        shell: bash
-        run: |
-          if ! command -v i686-w64-mingw32-gcc >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y -qq gcc-mingw-w64-i686
-          fi
-      - name: Build release binary
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-          PACKAGE: ${{ matrix.package }}
-        run: cargo build -p "$PACKAGE" --release --target "$TARGET"
-      - name: Package artifact
-        uses: Delnegend/actions/package-artifact@main  # nosemgrep
-        with:
-          name: ${{ matrix.name }}
-          version: ${{ needs.prepare.outputs.version }}
-          target: ${{ matrix.target }}
-          source: target/${{ matrix.target }}/release/${{ matrix.package }}
-          extra: ${{ matrix.extra }}
+    uses: Delnegend/actions/.github/workflows/reusable-rust-build.yml@main  # nosemgrep
+    permissions:
+      contents: read
+    with:
+      ref: ${{ needs.prepare.outputs.ref }}
+      version: ${{ needs.prepare.outputs.version }}
+      name: ${{ matrix.name }}
+      package: ${{ matrix.package }}
+      target: ${{ matrix.target }}
+      extra: ${{ matrix.extra }}
 
   publish:
     name: Publish Consolidated Release
