@@ -1191,7 +1191,7 @@ dependencies = [
 
 [[package]]
 name = "rsrpc"
-version = "0.30.4"
+version = "0.30.5"
 dependencies = [
  "clap",
  "ctrlc",
@@ -1203,7 +1203,7 @@ dependencies = [
 
 [[package]]
 name = "rsrpc-bridge"
-version = "0.30.4"
+version = "0.30.5"
 dependencies = [
  "tracing",
  "tracing-subscriber",
@@ -1212,7 +1212,7 @@ dependencies = [
 
 [[package]]
 name = "rsrpc-core"
-version = "0.30.4"
+version = "0.30.5"
 dependencies = [
  "aho-corasick",
  "criterion",
